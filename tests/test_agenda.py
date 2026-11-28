@@ -114,7 +114,7 @@ class BuildAgendaTests(unittest.TestCase):
             {"id": 2, "source_type": "Google Calendar", "active": 1},
         ]
         creds = {"site_url": "s", "email": "e", "token": "t"}
-        with mock.patch.object(agenda.jira, "get_open_tasks_due_until_today", return_value=jira_tasks), \
+        with mock.patch.object(agenda.jira, "get_open_tasks_due_until", return_value=jira_tasks), \
              mock.patch.object(agenda.google_calendar, "get_events_for_day", side_effect=RuntimeError("boom")):
             result = agenda.build_agenda(sources, lambda _id: creds, "America/Sao_Paulo", now=now)
         self.assertEqual([i["key"] for i in result["overdue"]], ["A-1"])

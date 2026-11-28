@@ -42,6 +42,13 @@ def update_settings():
             return jsonify({"error": "Modo de fuso inválido."}), 400
         values["timezone_mode"] = data["timezone_mode"]
 
+    for key, low, high in (("lookahead_days", 0, 30), ("event_reminder_minutes", 0, 120)):
+        if key in data:
+            value = data[key]
+            if isinstance(value, bool) or not isinstance(value, (int, str))                     or not str(value).isdigit() or not low <= int(value) <= high:
+                return jsonify({"error": f"Valor inválido para {key} ({low}–{high})."}), 400
+            values[key] = str(int(value))
+
     if "notify_enabled" in data:
         values["notify_enabled"] = "1" if data["notify_enabled"] else "0"
 

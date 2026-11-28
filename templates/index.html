@@ -17,9 +17,14 @@
                     <p class="clock" id="clock">--:--</p>
                 </div>
             </div>
+            <div class="masthead-actions">
+            <button id="copy-button" class="btn btn-round" type="button" aria-label="Copiar resumo" title="Copiar resumo do dia (C)">
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M9 9h10v11H9zM5 15V4h10"/></svg>
+            </button>
             <button id="refresh-button" class="btn btn-round" type="button" aria-label="Atualizar" title="Atualizar">
                 <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>
             </button>
+            </div>
         </header>
 
         <p class="lede" aria-label="Resumo">
@@ -27,6 +32,10 @@
             <b id="stat-tasks">–</b> tarefas e
             <b id="stat-events">–</b> compromissos pra hoje.
         </p>
+
+        <div class="searchbar">
+            <input type="search" id="search" placeholder="Filtrar por título, chave, projeto…  ( / )" aria-label="Filtrar itens">
+        </div>
 
         <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
         <p id="status" class="status" role="status" aria-live="polite"></p>
@@ -47,6 +56,14 @@
             <ul id="today-list" class="item-list"></ul>
         </section>
 
+        <section class="sheet soon-panel" id="soon-section" hidden>
+            <div class="panel-head">
+                <h2>Próximos dias</h2>
+                <span class="tally" id="soon-count">0</span>
+            </div>
+            <ul id="soon-list" class="item-list"></ul>
+        </section>
+
         <details class="drawer" id="settings-panel">
             <summary>Notificação diária <span class="muted" id="notify-summary"></span></summary>
             <form id="settings-form" class="form">
@@ -64,6 +81,16 @@
                             <option value="auto">Automático</option>
                             <option value="manual">Escolher</option>
                         </select>
+                    </div>
+                </div>
+                <div class="row">
+                    <div>
+                        <label for="reminder-minutes">Avisar antes de reuniões (min, 0 = não)</label>
+                        <input type="number" id="reminder-minutes" min="0" max="120" value="10">
+                    </div>
+                    <div>
+                        <label for="lookahead-days">Mostrar tarefas dos próximos (dias)</label>
+                        <input type="number" id="lookahead-days" min="0" max="30" value="3">
                     </div>
                 </div>
                 <div id="tz-manual-wrap" hidden>
@@ -118,6 +145,8 @@
                 <p id="form-status" class="status" role="status" aria-live="polite"></p>
             </form>
         </details>
+
+        <p class="shortcuts muted">Atalhos: <kbd>R</kbd> atualizar · <kbd>/</kbd> filtrar · <kbd>C</kbd> copiar resumo</p>
     </main>
 </body>
 </html>

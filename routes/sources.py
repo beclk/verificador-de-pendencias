@@ -10,7 +10,9 @@ from database import (
     delete_source,
     get_source_credentials,
     list_sources,
+    set_source_active,
 )
+from services import cache
 from services.agenda import SOURCE_GCAL, SOURCE_JIRA, SOURCE_TYPES
 
 sources_bp = Blueprint("sources", __name__)
@@ -116,7 +118,19 @@ def add_source():
 def remove_source(source_id):
     if not delete_source(current_app, source_id):
         return jsonify({"error": "Fonte não encontrada."}), 404
+    cache.invalidate(source_id)
     return jsonify({"message": "Fonte removida."})
+
+
+@sources_bp.route("/<int:source_id>", methods=["PATCH"])
+def update_source(source_id):
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not isinstance(data.get("active"), bool):
+        return jsonify({"error": "Envie {\"active\": true|false}."}), 400
+    if not set_source_active(current_app, source_id, data["active"]):
+        return jsonify({"error": "Fonte não encontrada."}), 404
+    cache.invalidate(source_id)
+    return jsonify({"message": "Fonte atualizada.", "active": data["active"]})
 
 
 @sources_bp.route("/<int:source_id>/test", methods=["POST"])

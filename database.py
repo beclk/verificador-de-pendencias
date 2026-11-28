@@ -11,6 +11,8 @@ DEFAULT_SETTINGS = {
     "timezone": "UTC",
     "timezone_mode": "auto",
     "notify_enabled": "1",
+    "lookahead_days": "3",
+    "event_reminder_minutes": "10",
 }
 
 
@@ -76,6 +78,17 @@ def delete_source(app, source_id):
     with closing(get_connection(app)) as connection:
         cursor = connection.execute(
             "DELETE FROM sources WHERE id = ?", (source_id,)
+        )
+        connection.commit()
+
+    return cursor.rowcount > 0
+
+
+def set_source_active(app, source_id, active):
+    with closing(get_connection(app)) as connection:
+        cursor = connection.execute(
+            "UPDATE sources SET active = ? WHERE id = ?",
+            (1 if active else 0, source_id),
         )
         connection.commit()
 

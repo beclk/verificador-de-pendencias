@@ -263,3 +263,20 @@ input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--ink); }
     .item-when { position: static; width: auto; text-align: left; grid-column: 1 / -1; }
     .row { grid-template-columns: 1fr; }
 }
+
+/* ---------- melhorias: ações, busca, próximos dias */
+.masthead-actions { display: flex; gap: 8px; }
+.searchbar { margin: 14px 0 4px; }
+.searchbar input {
+    width: 100%; padding: 10px 14px; border: 1px solid var(--rule); border-radius: 10px;
+    background: var(--sheet); color: var(--ink); font: inherit;
+}
+.searchbar input:focus { outline: 2px solid var(--now); outline-offset: 1px; }
+.soon-panel { opacity: .9; }
+.prio { color: var(--stamp); font-weight: 600; }
+.shortcuts { margin-top: 28px; font-size: .8rem; text-align: center; }
+kbd {
+    font-family: var(--mono); font-size: .75rem; padding: 1px 6px; border-radius: 4px;
+    border: 1px solid var(--rule); background: var(--sheet);
+}
+.badge-soon { background: transparent; border: 1px dashed var(--ink-soft); color: var(--ink-soft); }

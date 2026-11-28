@@ -10,13 +10,15 @@ const STATE_LABEL = {
     today: "Hoje",
     now: "Agora",
     upcoming: "Em breve",
-    past: "Encerrado"
+    past: "Encerrado",
+    soon: "Em breve"
 };
 
 const detectedTz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 
 let settings = { notify_time: "08:00", timezone: "UTC", timezone_mode: "auto", notify_enabled: "1" };
 let lastAgenda = null;
+let filterText = "";
 
 
 /* ------------------------------------------------------------ helpers */
@@ -83,6 +85,10 @@ function whenLabel(item) {
         if (item.all_day) return late === 1 ? "Ontem" : `Há ${late} dias`;
         return late === 0 ? `Hoje ${fmtTime(item.due_at)}` : `${fmtDate(item.due_at)} ${fmtTime(item.due_at)}`;
     }
+    if (item.state === "soon" && item.due_at) {
+        const ahead = -daysLate(item.due_at);
+        return ahead === 1 ? "Amanhã" : `${fmtDate(item.due_at)} (${ahead}d)`;
+    }
     if (item.all_day || !item.due_at) return "Dia todo";
     if (item.kind === "event" && item.ends_at) return `${fmtTime(item.due_at)}–${fmtTime(item.ends_at)}`;
     return fmtTime(item.due_at);
@@ -105,6 +111,7 @@ function renderItem(item) {
     const style = SOURCE_STYLE[item.source_type] || { label: item.source_type, cls: "" };
     meta.append(el("span", `src ${style.cls}`, style.label));
     if (item.key) meta.append(el("span", "key", item.key));
+    if (item.priority && /high|alta|urgent/i.test(item.priority)) meta.append(el("span", "prio", `▲ ${item.priority}`));
     if (item.meta) meta.append(el("span", null, item.meta));
 
     body.append(title, meta);
@@ -116,8 +123,16 @@ function renderItem(item) {
     return li;
 }
 
+function matches(item) {
+    if (!filterText) return true;
+    const hay = [item.title, item.key, item.meta, item.status, item.source_type].join(" ").toLowerCase();
+    return filterText.split(/\s+/).every((word) => hay.includes(word));
+}
+
 function renderList(list, items, emptyText) {
     list.replaceChildren();
+    items = items.filter(matches);
+    if (items.length === 0 && filterText) emptyText = "Nada bate com o filtro.";
     if (items.length === 0) {
         list.append(el("li", "empty", emptyText));
         return;
@@ -125,30 +140,66 @@ function renderList(list, items, emptyText) {
     items.forEach((item) => list.append(renderItem(item)));
 }
 
-async function loadTasks() {
+function renderAgenda() {
+    const result = lastAgenda;
+    if (!result) return;
+    const soon = result.soon || [];
+
+    $("overdue-section").hidden = result.overdue.length === 0;
+    $("overdue-count").textContent = result.overdue.length;
+    renderList($("overdue-list"), result.overdue, "");
+
+    $("today-count").textContent = result.today.length;
+    renderList($("today-list"), result.today, "Nada para hoje. Aproveita.");
+
+    $("soon-section").hidden = soon.length === 0;
+    $("soon-count").textContent = soon.length;
+    renderList($("soon-list"), soon, "");
+
+    $("stat-overdue").textContent = result.overdue.length;
+    $("stat-tasks").textContent = result.today.filter((i) => i.kind === "task").length;
+    $("stat-events").textContent = result.today.filter((i) => i.kind === "event").length;
+    document.querySelector(".lede").classList.toggle("hot", result.overdue.length > 0);
+
+    document.title = result.overdue.length > 0 ? `(${result.overdue.length}) Pendências` : "Pendências";
+}
+
+function summaryMarkdown() {
+    const a = lastAgenda;
+    if (!a) return "";
+    const line = (i) => `- ${whenLabel(i)} — ${i.key ? `[${i.key}] ` : ""}${i.title}${i.url ? ` (${i.url})` : ""}`;
+    const block = (title, items) => items.length ? [`**${title}**`, ...items.map(line), ""] : [];
+    return [
+        `Pendências — ${new Date().toLocaleDateString("pt-BR", { timeZone: settings.timezone })}`,
+        "",
+        ...block("Atrasadas", a.overdue),
+        ...block("Hoje", a.today),
+        ...block("Próximos dias", a.soon || [])
+    ].join("\n").trim();
+}
+
+async function copySummary() {
+    try {
+        await navigator.clipboard.writeText(summaryMarkdown());
+        showToast("Resumo copiado. Cole no chat da daily.");
+    } catch {
+        showToast("Não deu para copiar (permissão do navegador).");
+    }
+}
+
+async function loadTasks(force = false) {
     const button = $("refresh-button");
     button.disabled = true;
     button.classList.add("spinning");
     setStatus($("status"), "Consultando fontes...");
 
     try {
-        const response = await fetch(`/tasks?tz=${encodeURIComponent(settings.timezone)}`);
+        const response = await fetch(`/tasks?tz=${encodeURIComponent(settings.timezone)}${force ? "&force=1" : ""}`);
         const result = await response.json();
         if (!response.ok) throw new Error("Não foi possível carregar as pendências.");
 
         lastAgenda = result;
-
-        $("overdue-section").hidden = result.overdue.length === 0;
-        $("overdue-count").textContent = result.overdue.length;
-        renderList($("overdue-list"), result.overdue, "");
-
-        $("today-count").textContent = result.today.length;
-        renderList($("today-list"), result.today, "Nada para hoje. Aproveita.");
-
-        $("stat-overdue").textContent = result.overdue.length;
-        $("stat-tasks").textContent = result.today.filter((i) => i.kind === "task").length;
-        $("stat-events").textContent = result.today.filter((i) => i.kind === "event").length;
-        document.querySelector(".lede").classList.toggle("hot", result.overdue.length > 0);
+        renderAgenda();
 
         if (result.errors.length > 0) {
             setStatus($("status"), result.errors.map((e) => `${e.source_type} #${e.source_id}: ${e.message}`).join(" · "), "error");
@@ -188,6 +239,8 @@ function applySettingsToForm() {
     $("tz-mode").value = settings.timezone_mode;
     $("tz-input").value = settings.timezone;
     $("tz-manual-wrap").hidden = settings.timezone_mode !== "manual";
+    $("reminder-minutes").value = settings.event_reminder_minutes ?? "10";
+    $("lookahead-days").value = settings.lookahead_days ?? "3";
     $("notify-summary").textContent = settings.notify_enabled === "1"
         ? `· ${settings.notify_time}` : "· desligada";
 }
@@ -230,11 +283,13 @@ $("settings-form").addEventListener("submit", async (event) => {
             notify_enabled: $("notify-enabled").checked,
             notify_time: $("notify-time").value || "08:00",
             timezone_mode: mode,
+            event_reminder_minutes: String(parseInt($("reminder-minutes").value || "0", 10)),
+            lookahead_days: String(parseInt($("lookahead-days").value || "0", 10)),
             timezone: mode === "auto" ? detectedTz : ($("tz-input").value.trim() || "UTC")
         });
         setStatus($("settings-status"), "Salvo.", "success");
         tick();
-        loadTasks();
+        loadTasks(true);
     } catch (error) {
         setStatus($("settings-status"), error.message, "error");
     }
@@ -321,6 +376,16 @@ async function removeSource(id) {
     loadTasks();
 }
 
+async function toggleSource(id, active) {
+    await fetch(`/sources/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ active })
+    });
+    await loadSources();
+    loadTasks(true);
+}
+
 async function loadSources() {
     const list = $("source-list");
     try {
@@ -351,12 +416,17 @@ async function loadSources() {
             const note = el("p", "source-note");
             test.addEventListener("click", () => testSource(source.id, test, note));
 
+            const toggle = el("button", "btn btn-sm", source.active ? "Pausar" : "Ativar");
+            toggle.type = "button";
+            toggle.title = "Liga/desliga a fonte sem apagar as credenciais";
+            toggle.addEventListener("click", () => toggleSource(source.id, !source.active));
+
             const del = el("button", "btn btn-sm btn-ghost", "Remover");
             del.type = "button";
             del.addEventListener("click", () => removeSource(source.id));
 
             const actions = el("div", "source-actions");
-            actions.append(test, del);
+            actions.append(test, toggle, del);
             row.append(info, actions, note);
             list.append(row);
         });
@@ -399,7 +469,30 @@ $("source-form").addEventListener("submit", async (event) => {
     }
 });
 
-$("refresh-button").addEventListener("click", loadTasks);
+$("refresh-button").addEventListener("click", () => loadTasks(true));
+$("copy-button").addEventListener("click", copySummary);
+
+$("search").addEventListener("input", (event) => {
+    filterText = event.target.value.trim().toLowerCase();
+    renderAgenda();
+});
+
+document.addEventListener("keydown", (event) => {
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "");
+    if (event.key === "Escape" && document.activeElement === $("search")) {
+        $("search").value = ""; filterText = ""; renderAgenda(); $("search").blur();
+        return;
+    }
+    if (typing || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key === "/") { event.preventDefault(); $("search").focus(); }
+    else if (event.key.toLowerCase() === "r") loadTasks(true);
+    else if (event.key.toLowerCase() === "c") copySummary();
+});
+
+// Voltou para a aba depois de um tempo? Atualiza.
+document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && lastAgenda && Date.now() - Date.parse(lastAgenda.now) > 60000) loadTasks();
+});
 
 
 /* ------------------------------------------------------------ boot */
@@ -409,7 +502,7 @@ $("refresh-button").addEventListener("click", loadTasks);
     await loadSettings();
     tick();
     setInterval(tick, 20000);
-    setInterval(loadTasks, 5 * 60000); // estado "atrasada" muda com o relógio
+    setInterval(() => loadTasks(), 5 * 60000); // estado "atrasada" muda com o relógio
     loadSources();
     loadTasks();
 })();

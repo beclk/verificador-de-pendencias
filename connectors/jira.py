@@ -77,8 +77,8 @@ def test_connection(site_url, email, token):
     }
 
 
-def get_open_tasks_due_until_today(site_url, email, token):
-    """Tarefas abertas com vencimento hoje OU no passado (atrasadas).
+def get_open_tasks_due_until(site_url, email, token, lookahead_days=0):
+    """Tarefas abertas com vencimento até hoje + `lookahead_days` (inclui atrasadas).
 
     Obs.: o campo `duedate` do Jira é só data (sem hora). A classificação
     hoje/atrasada é feita em services/agenda.py com o fuso do usuário.
@@ -87,7 +87,7 @@ def get_open_tasks_due_until_today(site_url, email, token):
 
     jql = (
         "assignee = currentUser() "
-        "AND duedate <= endOfDay() "
+        f"AND duedate <= endOfDay(\"+{int(lookahead_days)}d\") "
         "AND statusCategory != Done "
         "ORDER BY duedate ASC"
     )
@@ -104,7 +104,8 @@ def get_open_tasks_due_until_today(site_url, email, token):
                 "duedate",
                 "status",
                 "issuetype",
-                "project"
+                "project",
+                "priority"
             ]
         }
 
@@ -147,6 +148,7 @@ def get_open_tasks_due_until_today(site_url, email, token):
                 "status": (fields.get("status") or {}).get("name"),
                 "issue_type": (fields.get("issuetype") or {}).get("name"),
                 "project": (fields.get("project") or {}).get("name"),
+                "priority": (fields.get("priority") or {}).get("name"),
                 "url": (
                     f"{site_url.rstrip('/')}/browse/{issue.get('key')}"
                 )
@@ -158,3 +160,8 @@ def get_open_tasks_due_until_today(site_url, email, token):
             break
 
     return tasks
+
+
+# Compatibilidade com o nome antigo.
+def get_open_tasks_due_until_today(site_url, email, token):
+    return get_open_tasks_due_until(site_url, email, token, 0)

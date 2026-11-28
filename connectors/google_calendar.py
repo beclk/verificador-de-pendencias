@@ -139,6 +139,7 @@ def get_events_for_day(ical_url, day, tz):
 
         events.append({
             "key": None,
+            "uid": str(event.get("UID", "")) or None,
             "title": str(event.get("SUMMARY", "Sem título")),
             "location": str(event.get("LOCATION", "")) or None,
             "url": str(event.get("URL", "")) or None,

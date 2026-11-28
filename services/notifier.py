@@ -3,7 +3,8 @@
 
 Roda numa thread enquanto o app.py estiver ligado; não depende do navegador.
 No Windows usa a notificação nativa (via PowerShell, sem dependência extra).
-Em outros sistemas só registra no log — o APK terá notificação própria.
+Em outros sistemas só registra no log.
+Também avisa alguns minutos antes de cada compromisso da agenda.
 """
 
 import os
@@ -11,13 +12,14 @@ import subprocess
 import sys
 import threading
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from database import get_settings, get_source_credentials, list_sources, save_settings
 from services.agenda import build_agenda, resolve_timezone
 
 CHECK_EVERY_SECONDS = 30
 _lock = threading.Lock()
+_reminded = set()  # (uid/título, início) de eventos já avisados nesta execução
 
 # scenario="reminder": a notificação fica na tela até você fechar, em vez de
 # sumir em 5s pra central de notificações (onde ninguém vê).
@@ -76,6 +78,50 @@ def summary_text(app, tz_name):
         return "Hora de olhar as pendências do dia."
 
 
+def _agenda(app, settings):
+    return build_agenda(
+        list_sources(app),
+        lambda source_id: get_source_credentials(app, source_id),
+        settings["timezone"],
+        lookahead_days=int(settings.get("lookahead_days") or 0),
+    )
+
+
+def due_reminders(agenda_today, now, minutes):
+    """Eventos com hora que começam nos próximos `minutes` e ainda não foram avisados."""
+    if minutes <= 0:
+        return []
+    out = []
+    horizon = now + timedelta(minutes=minutes)
+    for item in agenda_today:
+        if item.get("kind") != "event" or item.get("all_day") or item.get("state") != "upcoming":
+            continue
+        starts = datetime.fromisoformat(item["due_at"])
+        if now < starts <= horizon:
+            key = (item.get("uid") or item["title"], item["due_at"])
+            if key not in _reminded:
+                out.append((key, item, starts))
+    return out
+
+
+def check_event_reminders(app, now_utc=None):
+    settings = get_settings(app)
+    minutes = int(settings.get("event_reminder_minutes") or 0)
+    if settings["notify_enabled"] != "1" or minutes <= 0:
+        return 0
+
+    tz = resolve_timezone(settings["timezone"])
+    now = (now_utc or datetime.now(tz)).astimezone(tz)
+    reminders = due_reminders(_agenda(app, settings)["today"], now, minutes)
+
+    for key, item, starts in reminders:
+        _reminded.add(key)
+        left = max(1, round((starts - now).total_seconds() / 60))
+        where = f" · {item['meta']}" if item.get("meta") else ""
+        show_toast(f"Em {left} min: {item['title']}", f"Começa às {starts:%H:%M}{where}")
+    return len(reminders)
+
+
 def notify_now(app):
     settings = get_settings(app)
     return show_toast("Cheque suas mensagens", summary_text(app, settings["timezone"]))
@@ -108,6 +154,7 @@ def _loop(app):
     while True:
         try:
             check_once(app)
+            check_event_reminders(app)
         except Exception:
             app.logger.exception("Falha no notificador diário.")
         time.sleep(CHECK_EVERY_SECONDS)

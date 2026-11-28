@@ -21,15 +21,23 @@ def index():
     return render_template("index.html", asset_version=version)
 
 
+@home_bp.route("/health")
+def health():
+    return jsonify({"status": "ok"})
+
+
 @home_bp.route("/tasks", methods=["GET"])
 def get_tasks():
-    tz_name = request.args.get("tz") or get_settings(current_app)["timezone"]
+    settings = get_settings(current_app)
+    tz_name = request.args.get("tz") or settings["timezone"]
 
     agenda = build_agenda(
         list_sources(current_app),
         lambda source_id: get_source_credentials(current_app, source_id),
         tz_name,
         logger=current_app.logger,
+        lookahead_days=int(settings.get("lookahead_days") or 0),
+        use_cache=request.args.get("force") != "1",
     )
     return jsonify(agenda)
 

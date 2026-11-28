@@ -19,4 +19,4 @@ from services import notifier  # noqa: E402
 
 app.debug = False
 notifier.start(app)
-app.run(port=int(os.environ.get("APP_PORT", "5000")), debug=False, use_reloader=False)
+app.run(host="127.0.0.1", port=int(os.environ.get("APP_PORT", "5000")), debug=False, use_reloader=False)

@@ -1,6 +1,19 @@
 # Verificador de Pendências
 
-Junta numa tela só: tarefas do **Jira** (hoje + atrasadas) e eventos de hoje do **Google Calendar**, com aviso diário "Cheque suas mensagens".
+Junta numa tela só: tarefas do **Jira** (atrasadas, hoje e próximos dias) e eventos de hoje do **Google Calendar**, com aviso diário "Cheque suas mensagens" e lembrete antes de cada reunião.
+
+## Novidades
+
+- **Próximos dias**: tarefas do Jira que vencem nos próximos N dias (padrão 3, ajustável em *Notificação diária*).
+- **Lembrete de reunião**: notificação do Windows X minutos antes de cada evento da agenda (padrão 10; 0 desliga).
+- **Copiar resumo** (botão ou tecla `C`): copia em Markdown atrasadas / hoje / próximos — pronto pra colar na daily.
+- **Filtro** (`/`): busca por título, chave, projeto ou status. `R` atualiza, `Esc` limpa.
+- **Pausar fonte**: liga/desliga uma fonte sem apagar as credenciais.
+- **Prioridade do Jira**: itens do mesmo dia ordenados por prioridade; Highest/High ganham destaque.
+- **Contador na aba** do navegador: `(3) Pendências` quando há atrasadas.
+- **Mais rápido**: fontes consultadas em paralelo e com cache de 3 min (`CACHE_TTL_SECONDS`); o botão de atualizar ignora o cache.
+- **Segurança**: servidor escuta só em `127.0.0.1`, debug desligado por padrão (`APP_DEBUG=1` para ligar), bloqueio de acesso por host não-local (DNS rebinding) e de escrita vinda de outra origem (CSRF), cabeçalhos de segurança.
+- `GET /health` para checar se o app está no ar; `python -m scripts.testar_jira <id>` lista as tarefas de uma fonte no terminal.
 
 ## Rodar
 
