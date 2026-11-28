@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pendências</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v=asset_version) }}">
+    <script src="{{ url_for('static', filename='script.js', v=asset_version) }}" defer></script>
+</head>
+<body>
+    <main class="container">
+        <header class="masthead">
+            <div class="masthead-date">
+                <span class="day-num" id="day-num">--</span>
+                <div>
+                    <h1 id="today-label">Hoje</h1>
+                    <p class="clock" id="clock">--:--</p>
+                </div>
+            </div>
+            <button id="refresh-button" class="btn btn-round" type="button" aria-label="Atualizar" title="Atualizar">
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>
+            </button>
+        </header>
+
+        <p class="lede" aria-label="Resumo">
+            <span class="stat-overdue"><b id="stat-overdue">–</b> atrasadas</span>,
+            <b id="stat-tasks">–</b> tarefas e
+            <b id="stat-events">–</b> compromissos pra hoje.
+        </p>
+
+        <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+        <p id="status" class="status" role="status" aria-live="polite"></p>
+
+        <section class="overdue-panel" id="overdue-section" hidden>
+            <div class="panel-head">
+                <h2 class="stamp">Atrasadas</h2>
+                <span class="tally" id="overdue-count">0</span>
+            </div>
+            <ul id="overdue-list" class="item-list"></ul>
+        </section>
+
+        <section class="sheet">
+            <div class="panel-head">
+                <h2 id="today-heading">Hoje</h2>
+                <span class="tally" id="today-count">0</span>
+            </div>
+            <ul id="today-list" class="item-list"></ul>
+        </section>
+
+        <details class="drawer" id="settings-panel">
+            <summary>Notificação diária <span class="muted" id="notify-summary"></span></summary>
+            <form id="settings-form" class="form">
+                <label class="check">
+                    <input type="checkbox" id="notify-enabled"> Avisar "Cheque suas mensagens" todo dia
+                </label>
+                <div class="row">
+                    <div>
+                        <label for="notify-time">Horário</label>
+                        <input type="time" id="notify-time" value="08:00">
+                    </div>
+                    <div>
+                        <label for="tz-mode">Fuso horário</label>
+                        <select id="tz-mode">
+                            <option value="auto">Automático</option>
+                            <option value="manual">Escolher</option>
+                        </select>
+                    </div>
+                </div>
+                <div id="tz-manual-wrap" hidden>
+                    <label for="tz-input">Fuso (IANA, ex. America/Sao_Paulo)</label>
+                    <input id="tz-input" list="tz-options" placeholder="UTC">
+                    <datalist id="tz-options"></datalist>
+                </div>
+                <div class="actions">
+                    <button type="submit" class="btn btn-primary">Salvar</button>
+                    <button type="button" class="btn" id="notify-test">Testar notificação</button>
+                </div>
+                <p id="settings-status" class="status" role="status" aria-live="polite"></p>
+            </form>
+        </details>
+
+        <details class="drawer" id="sources-panel">
+            <summary>Fontes <span id="source-count" class="muted"></span></summary>
+
+            <ul id="source-list" class="source-list"></ul>
+
+            <div class="tabs" role="tablist">
+                <button type="button" role="tab" class="tab active" data-type="Jira" aria-selected="true">Jira</button>
+                <button type="button" role="tab" class="tab" data-type="Google Calendar" aria-selected="false">Google Calendar</button>
+            </div>
+
+            <form id="source-form" class="form">
+                <input type="hidden" id="source-type" value="Jira">
+
+                <div data-for="Jira">
+                    <label for="site-url">Endereço do Jira</label>
+                    <input type="url" id="site-url" placeholder="https://suaempresa.atlassian.net">
+                </div>
+
+                <div data-for="Jira,Google Calendar">
+                    <label for="email" id="email-label">E-mail</label>
+                    <input type="text" id="email" maxlength="254">
+                </div>
+
+                <div data-for="Jira,Google Calendar">
+                    <label for="token" id="token-label">Token de API</label>
+                    <input type="password" id="token" autocomplete="off" required>
+                    <p class="hint" data-for="Google Calendar" hidden>
+                        Google Calendar → Configurações → sua agenda → Integrar agenda →
+                        <b>Endereço secreto no formato iCal</b> (tem <code>/private-</code> no meio; o "endereço público" não serve).
+                        Fica criptografado aqui.
+                    </p>
+                </div>
+
+                <div class="actions" data-for="Jira,Google Calendar">
+                    <button type="submit" id="save-source-button" class="btn btn-primary">Adicionar</button>
+                </div>
+                <p id="form-status" class="status" role="status" aria-live="polite"></p>
+            </form>
+        </details>
+    </main>
+</body>
+</html>
