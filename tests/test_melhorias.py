@@ -89,6 +89,21 @@ class EventReminderTests(unittest.TestCase):
         self.assertIn("E5", toast.call_args.args[0])
 
 
+class EnsureKeyTests(unittest.TestCase):
+    def test_missing_key_is_generated_and_saved(self):
+        import security
+        from dotenv import dotenv_values
+        with tempfile.TemporaryDirectory() as tmp, \
+             mock.patch.dict(os.environ, {}, clear=True):
+            path = os.path.join(tmp, ".env")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("TOKEN_ENCRYPTION_KEY=")  # como vem do .env.example
+            key = security.ensure_key(path)
+            self.assertEqual(dotenv_values(path)["TOKEN_ENCRYPTION_KEY"], key)
+            self.assertEqual(security.ensure_key(path), key)  # não gera outra
+            Fernet(key.encode())  # chave válida
+
+
 class WrongKeyTests(unittest.TestCase):
     def test_token_saved_with_other_key_gives_clear_error(self):
         import security

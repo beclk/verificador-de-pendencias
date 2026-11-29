@@ -21,7 +21,7 @@ Junta numa tela só: tarefas do **Jira** (atrasadas, hoje e próximos dias) e ev
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
-copy .env.example .env   # e preencha TOKEN_ENCRYPTION_KEY
+# o .env com a chave é criado sozinho na primeira execução
 python app.py
 python -m unittest discover -s tests -t .
 ```
