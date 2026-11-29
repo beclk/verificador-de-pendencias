@@ -25,7 +25,28 @@ def normalize_ical_url(value):
     value = value.strip()
     if value.lower().startswith("webcal://"):
         value = "https://" + value[len("webcal://"):]
+    elif value.lower().startswith("calendar.google.com/"):
+        value = "https://" + value
     return value
+
+
+def wrong_google_link_hint(value):
+    """Links do Google Calendar que não são iCal: diz qual endereço copiar."""
+    parsed = urlparse(value)
+    if not (parsed.hostname or "").endswith("calendar.google.com"):
+        return None
+    if parsed.path.endswith(".ics"):
+        return None
+    if "/embed" in parsed.path:
+        what = "o link de INCORPORAR (embed)"
+    elif "cid=" in parsed.query:
+        what = "o link de COMPARTILHAR a agenda"
+    else:
+        what = "o endereço da página do Google Calendar"
+    return (
+        f"Você colou {what}. Em Configurações → sua agenda → Integrar agenda, "
+        "copie o \"Endereço secreto no formato iCal\" (termina em basic.ics)."
+    )
 
 
 def is_public_google_url(value):
@@ -50,6 +71,10 @@ def is_valid_ical_url(value):
 
 
 def _fetch_calendar(ical_url):
+    hint = wrong_google_link_hint(ical_url)
+    if hint:
+        raise RuntimeError(hint)
+
     try:
         response = requests.get(ical_url, timeout=20)
     except requests.Timeout:

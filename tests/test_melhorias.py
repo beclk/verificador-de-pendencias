@@ -89,6 +89,22 @@ class EventReminderTests(unittest.TestCase):
         self.assertIn("E5", toast.call_args.args[0])
 
 
+class GoogleLinkHintTests(unittest.TestCase):
+    def test_share_and_embed_links_get_guidance(self):
+        from connectors import google_calendar as g
+        self.assertIn("COMPARTILHAR", g.wrong_google_link_hint(
+            "https://calendar.google.com/calendar/u/0?cid=abc"))
+        self.assertIn("INCORPORAR", g.wrong_google_link_hint(
+            "https://calendar.google.com/calendar/embed?src=a%40b.com"))
+        self.assertIsNone(g.wrong_google_link_hint(
+            "https://calendar.google.com/calendar/ical/a%40b.com/private-x/basic.ics"))
+
+    def test_missing_scheme_is_added(self):
+        from connectors import google_calendar as g
+        self.assertEqual(g.normalize_ical_url("calendar.google.com/calendar/ical/x/basic.ics"),
+                         "https://calendar.google.com/calendar/ical/x/basic.ics")
+
+
 class AppTests(unittest.TestCase):
     def setUp(self):
         import app as app_module
