@@ -28,14 +28,17 @@ def health():
 
 @home_bp.route("/tasks", methods=["GET"])
 def get_tasks():
-    settings = get_settings(current_app)
+    # As fontes são consultadas em threads, onde `current_app` não existe:
+    # passa o objeto real do app adiante.
+    app = current_app._get_current_object()
+    settings = get_settings(app)
     tz_name = request.args.get("tz") or settings["timezone"]
 
     agenda = build_agenda(
-        list_sources(current_app),
-        lambda source_id: get_source_credentials(current_app, source_id),
+        list_sources(app),
+        lambda source_id: get_source_credentials(app, source_id),
         tz_name,
-        logger=current_app.logger,
+        logger=app.logger,
         lookahead_days=int(settings.get("lookahead_days") or 0),
         use_cache=request.args.get("force") != "1",
     )

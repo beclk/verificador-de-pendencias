@@ -122,6 +122,18 @@ class AppTests(unittest.TestCase):
         bad = self.client.put("/settings/", json={"lookahead_days": "99"}, headers=h)
         self.assertEqual(bad.status_code, 400)
 
+    def test_tasks_route_reads_credentials_inside_worker_threads(self):
+        # Regressão: as threads de consulta não têm app context do Flask.
+        from database import create_source
+        create_source(self.app, "Jira", "https://x.atlassian.net", "e@x", "tok")
+        cache.invalidate()
+        with mock.patch.object(agenda.jira, "get_open_tasks_due_until",
+                               return_value=[task("A-1", "2026-11-12")]):
+            r = self.client.get("/tasks?tz=America/Sao_Paulo&force=1",
+                                headers={"Host": "127.0.0.1:5000"})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.get_json()["errors"], [])
+
     def test_toggle_source(self):
         from database import create_source, list_sources
         sid = create_source(self.app, "Jira", "https://x.atlassian.net", "e@x", "tok")
