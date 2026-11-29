@@ -343,7 +343,27 @@ function setFormType(type) {
     $("token").placeholder = copy.tokenPh;
     $("site-url").required = type === "Jira";
     $("email").required = type === "Jira";
+
+    // Endereço e e-mail/nome ficam guardados por tipo (o token nunca).
+    const draft = formDrafts[type] || {};
+    $("site-url").value = draft.site_url || "";
+    $("email").value = draft.email || "";
 }
+
+const DRAFT_KEY = "source-form-drafts";
+const formDrafts = (() => {
+    try { return JSON.parse(localStorage.getItem(DRAFT_KEY)) || {}; } catch { return {}; }
+})();
+
+function saveDraft() {
+    formDrafts[$("source-type").value] = {
+        site_url: $("site-url").value.trim(),
+        email: $("email").value.trim()
+    };
+    try { localStorage.setItem(DRAFT_KEY, JSON.stringify(formDrafts)); } catch { /* sem storage: tudo bem */ }
+}
+
+["site-url", "email"].forEach((id) => $(id).addEventListener("input", saveDraft));
 
 document.querySelectorAll(".tab").forEach((tab) => {
     tab.addEventListener("click", () => setFormType(tab.dataset.type));
@@ -458,8 +478,9 @@ $("source-form").addEventListener("submit", async (event) => {
         if (!response.ok) throw new Error(result.error || "Falha ao cadastrar a fonte.");
 
         setStatus($("form-status"), "Fonte adicionada.", "success");
-        $("source-form").reset();
-        setFormType(sourceData.source_type);
+        // Mantém endereço e e-mail; só o token é limpo.
+        saveDraft();
+        $("token").value = "";
         await loadSources();
         await loadTasks();
     } catch (error) {
