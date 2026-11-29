@@ -1,7 +1,7 @@
 
 import os
 
-from cryptography.fernet import Fernet
+from cryptography.fernet import Fernet, InvalidToken
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -23,4 +23,11 @@ def encrypt_token(token):
 
 
 def decrypt_token(encrypted_token):
-    return get_cipher().decrypt(encrypted_token.encode()).decode()
+    try:
+        return get_cipher().decrypt(encrypted_token.encode()).decode()
+    except InvalidToken:
+        # RuntimeError: a agenda mostra o erro só nesta fonte, sem derrubar a tela.
+        raise RuntimeError(
+            "Não foi possível ler o token salvo: a TOKEN_ENCRYPTION_KEY atual "
+            "não é a mesma usada no cadastro. Confira o .env ou cadastre a fonte de novo."
+        )

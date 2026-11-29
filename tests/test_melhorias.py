@@ -89,6 +89,15 @@ class EventReminderTests(unittest.TestCase):
         self.assertIn("E5", toast.call_args.args[0])
 
 
+class WrongKeyTests(unittest.TestCase):
+    def test_token_saved_with_other_key_gives_clear_error(self):
+        import security
+        other = Fernet(Fernet.generate_key()).encrypt(b"tok").decode()
+        with self.assertRaises(RuntimeError) as ctx:
+            security.decrypt_token(other)
+        self.assertIn("TOKEN_ENCRYPTION_KEY", str(ctx.exception))
+
+
 class GoogleLinkHintTests(unittest.TestCase):
     def test_share_and_embed_links_get_guidance(self):
         from connectors import google_calendar as g
