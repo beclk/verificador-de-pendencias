@@ -113,6 +113,20 @@ class WrongKeyTests(unittest.TestCase):
         self.assertIn("TOKEN_ENCRYPTION_KEY", str(ctx.exception))
 
 
+class CalendarTestMessageTests(unittest.TestCase):
+    def test_reports_todays_events_or_feed_delay(self):
+        import icalendar
+        from connectors import google_calendar as g
+        from tests.test_agenda import ICS
+        from datetime import date
+        cal = icalendar.Calendar.from_ical(ICS)
+        with mock.patch.object(g, "_fetch_calendar", return_value=cal):
+            hoje = g.test_connection("https://x", SP, date(2026, 11, 12))
+            vazio = g.test_connection("https://x", SP, date(2025, 1, 1))
+        self.assertIn("2 evento(s) hoje", hoje["message"])
+        self.assertIn("Nenhum evento hoje", vazio["message"])
+
+
 class GoogleLinkHintTests(unittest.TestCase):
     def test_share_and_embed_links_get_guidance(self):
         from connectors import google_calendar as g

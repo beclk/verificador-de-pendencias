@@ -8,12 +8,13 @@ from connectors import google_calendar, jira
 from database import (
     create_source,
     delete_source,
+    get_settings,
     get_source_credentials,
     list_sources,
     set_source_active,
 )
 from services import cache
-from services.agenda import SOURCE_GCAL, SOURCE_JIRA, SOURCE_TYPES
+from services.agenda import SOURCE_GCAL, SOURCE_JIRA, SOURCE_TYPES, resolve_timezone
 
 sources_bp = Blueprint("sources", __name__)
 
@@ -146,7 +147,8 @@ def test_source(source_id):
                 source["site_url"], source["email"], source["token"]
             )
         elif source["source_type"] == SOURCE_GCAL:
-            result = google_calendar.test_connection(source["token"])
+            tz = resolve_timezone(get_settings(current_app)["timezone"])
+            result = google_calendar.test_connection(source["token"], tz)
         else:
             return jsonify({
                 "success": False, "message": "Tipo de fonte não suportado."

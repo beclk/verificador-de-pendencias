@@ -108,18 +108,31 @@ def _fetch_calendar(ical_url):
         raise RuntimeError("O endereço não retornou um calendário iCal válido.")
 
 
-def test_connection(ical_url):
+def test_connection(ical_url, tz=None, day=None):
     try:
         calendar = _fetch_calendar(ical_url)
     except RuntimeError as error:
         return {"success": False, "message": str(error)}
 
     name = str(calendar.get("X-WR-CALNAME", "Google Calendar"))
-    return {
-        "success": True,
-        "message": f"Agenda \"{name}\" conectada.",
-        "display_name": name,
-    }
+    message = f"Agenda \"{name}\" conectada."
+
+    # Diz o que o feed traz hoje: ajuda a ver se um evento novo já chegou
+    # (o iCal do Google pode levar horas para incluir eventos recém-criados).
+    if tz is not None:
+        day = day or datetime.now(tz).date()
+        events = _events_from_calendar(calendar, day, tz)
+        if events:
+            titles = ", ".join(e["title"] for e in events[:3])
+            more = f" e mais {len(events) - 3}" if len(events) > 3 else ""
+            message += f" {len(events)} evento(s) hoje: {titles}{more}."
+        else:
+            message += (
+                " Nenhum evento hoje no feed. Evento criado agora? O Google "
+                "pode levar algumas horas para incluí-lo no endereço iCal."
+            )
+
+    return {"success": True, "message": message, "display_name": name}
 
 
 def _to_aware(value, tz):
@@ -137,7 +150,10 @@ def _to_aware(value, tz):
 
 def get_events_for_day(ical_url, day, tz):
     """Eventos (inclusive recorrentes) que tocam `day` no fuso `tz`."""
-    calendar = _fetch_calendar(ical_url)
+    return _events_from_calendar(_fetch_calendar(ical_url), day, tz)
+
+
+def _events_from_calendar(calendar, day, tz):
 
     start = datetime.combine(day, time.min, tzinfo=tz)
     end = start + timedelta(days=1)
